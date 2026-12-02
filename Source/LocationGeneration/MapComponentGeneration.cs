@@ -10,6 +10,7 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
     public LocationDef locationDef;
     public string path = "";
     public bool reFog;
+    public bool pendingMapMeshRegeneration;
 
     public override void MapComponentUpdate()
     {
@@ -20,28 +21,44 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             doGeneration = false;
         }
 
-        if (!reFog)
+        if (reFog)
+        {
+            try
+            {
+                if (map.mapPawns.FreeColonistsSpawned.Any())
+                {
+                    FloodFillerFog.DebugRefogMap(map);
+                }
+                else
+                {
+                    FloodFillerFog.FloodUnfog(map.AllCells.First(x => !x.Roofed(map)), map);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Error refogging map: {e}");
+            }
+
+            reFog = false;
+        }
+
+        if (!pendingMapMeshRegeneration)
         {
             return;
         }
 
+        pendingMapMeshRegeneration = false;
         try
         {
-            if (map.mapPawns.FreeColonistsSpawned.Any())
+            if (map.mapDrawer != null)
             {
-                FloodFillerFog.DebugRefogMap(map);
-            }
-            else
-            {
-                FloodFillerFog.FloodUnfog(map.AllCells.First(x => !x.Roofed(map)), map);
+                map.mapDrawer.RegenerateEverythingNow();
             }
         }
         catch (Exception e)
         {
-            Log.Error($"Error refogging map: {e}");
+            Log.Error($"Error regenerating map meshes after blueprint loading: {e}");
         }
-
-        reFog = false;
     }
 
     public override void ExposeData()
