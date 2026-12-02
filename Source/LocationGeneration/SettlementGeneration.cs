@@ -127,6 +127,7 @@ public static class SettlementGeneration
         SettlementUtility_AttackNow.locationData = null;
         SettlementUtility_AttackNow.CaravanArrival = false;
         var mapComp = map.GetComponent<MapComponentGeneration>();
+        mapComp?.RequestMapMeshRegeneration();
         try
         {
             if (locationDef is { destroyEverythingOnTheMapBeforeGeneration: true } || destroyEverything)
@@ -774,7 +775,7 @@ public static class SettlementGeneration
             mapComp.path = null;
             SettlementUtility_AttackNow.CaravanArrival = false;
             map.regionAndRoomUpdater.Enabled = true;
-            mapComp.pendingMapMeshRegeneration = true;
+            mapComp?.RequestMapMeshRegeneration();
             return;
         }
         catch (Exception ex)
@@ -783,12 +784,30 @@ public static class SettlementGeneration
 
             // The map may have been resized or partially rebuilt before the error.
             // Defer a full mesh rebuild until the next map update, after any pending fog refresh.
-            mapComp.pendingMapMeshRegeneration = true;
+            mapComp?.RequestMapMeshRegeneration();
         }
+        finally
+        {
+            if (mapComp != null)
+            {
+                mapComp.doGeneration = false;
+                mapComp.path = "";
+            }
 
-        mapComp.doGeneration = false;
-        mapComp.path = null;
-        map.regionAndRoomUpdater.Enabled = true;
+            try
+            {
+                if (map?.regionAndRoomUpdater != null)
+                {
+                    map.regionAndRoomUpdater.Enabled = true;
+                }
+            }
+            catch (Exception recoveryException)
+            {
+                Log.Error($"[SaveMaps] Could not restore region updates after blueprint loading: {recoveryException}");
+            }
+
+            mapComp?.RequestMapMeshRegeneration();
+        }
     }
 
     private static int getSeedPart(MapGeneratorDef def, GenStepDef genStepDef)

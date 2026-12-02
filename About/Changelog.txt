@@ -1,5 +1,7 @@
 # Changelog for SaveMaps
 
+1.7.3 - Keep map rendering recovery pending after modded draw-layer errors, retry failed rebuilds, and isolate individual layer regeneration.
+
 1.7.2 - Regenerate the full map mesh after blueprint generation, including successful loads, and defer rendering recovery until after fog refresh.
 
 1.7.1 - Added an in-game SaveMaps entry and a unified save/load window with content category selection and saved map overview previews. AI assistance was used for these changes.

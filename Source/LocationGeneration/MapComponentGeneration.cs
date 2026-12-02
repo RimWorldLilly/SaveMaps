@@ -11,14 +11,34 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
     public string path = "";
     public bool reFog;
     public bool pendingMapMeshRegeneration;
+    private int nextMapMeshRegenerationTick;
+    private int mapMeshRegenerationFailures;
+
+    public void RequestMapMeshRegeneration()
+    {
+        pendingMapMeshRegeneration = true;
+        nextMapMeshRegenerationTick = 0;
+    }
 
     public override void MapComponentUpdate()
     {
         base.MapComponentUpdate();
         if (doGeneration && path?.Length > 0)
         {
-            SettlementGeneration.DoSettlementGeneration(map, path, locationDef, map.ParentFaction, false);
-            doGeneration = false;
+            try
+            {
+                SettlementGeneration.DoSettlementGeneration(map, path, locationDef, map.ParentFaction, false);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Error running automatic blueprint generation: {e}");
+                RequestMapMeshRegeneration();
+            }
+            finally
+            {
+                doGeneration = false;
+                path = "";
+            }
         }
 
         if (reFog)
@@ -42,22 +62,59 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             reFog = false;
         }
 
-        if (!pendingMapMeshRegeneration)
+        if (!pendingMapMeshRegeneration || Find.TickManager.TicksGame < nextMapMeshRegenerationTick)
         {
             return;
         }
 
-        pendingMapMeshRegeneration = false;
         try
         {
-            if (map.mapDrawer != null)
+            if (map.mapDrawer == null)
             {
-                map.mapDrawer.RegenerateEverythingNow();
+                throw new InvalidOperationException("MapDrawer is not available yet.");
             }
+
+            map.mapDrawer.RegenerateEverythingNow();
+            pendingMapMeshRegeneration = false;
+            mapMeshRegenerationFailures = 0;
+            nextMapMeshRegenerationTick = 0;
         }
         catch (Exception e)
         {
-            Log.Error($"Error regenerating map meshes after blueprint loading: {e}");
+            mapMeshRegenerationFailures++;
+            // A modded draw layer can throw and abort RegenerateEverythingNow.
+            // Retry the full rebuild later, then isolate individual layer failures
+            // so one broken layer cannot prevent every other layer from rebuilding.
+            Log.Error($"Error regenerating map meshes after blueprint loading (attempt {mapMeshRegenerationFailures}): {e}");
+
+            var layerTypes = typeof(MapDrawLayer).AllSubclassesNonAbstract().ToList();
+            var failedLayers = new List<string>();
+            foreach (var layerType in layerTypes)
+            {
+                try
+                {
+                    map.mapDrawer.RegenerateLayerNow(layerType);
+                }
+                catch (Exception layerException)
+                {
+                    failedLayers.Add(layerType.FullName);
+                    Log.Warning($"[SaveMaps] Could not regenerate map draw layer {layerType.FullName}: {layerException}");
+                }
+            }
+
+            if (failedLayers.Count == 0)
+            {
+                pendingMapMeshRegeneration = false;
+                mapMeshRegenerationFailures = 0;
+                nextMapMeshRegenerationTick = 0;
+            }
+            else
+            {
+                // Keep retrying indefinitely with a capped delay. This is intentionally
+                // independent of the blueprint loading result and other mod exceptions.
+                nextMapMeshRegenerationTick = Find.TickManager.TicksGame +
+                    Math.Min(60 * mapMeshRegenerationFailures, 600);
+            }
         }
     }
 
