@@ -733,6 +733,21 @@ public static class SettlementGeneration
         catch (Exception ex)
         {
             Log.Error($"Error in DoSettlementGeneration: {ex}");
+
+            // Generation can fail after the map has already been resized or its grids
+            // have been rebuilt. Rebuild the map meshes so a partial generation failure
+            // does not leave the active game view black.
+            try
+            {
+                if (Current.ProgramState == ProgramState.Playing && map?.mapDrawer != null)
+                {
+                    map.mapDrawer.RegenerateEverythingNow();
+                }
+            }
+            catch (Exception recoveryException)
+            {
+                Log.Error($"Error recovering map rendering after settlement generation failed: {recoveryException}");
+            }
         }
 
         mapComp.doGeneration = false;
