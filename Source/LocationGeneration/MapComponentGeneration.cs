@@ -50,7 +50,31 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             }
 
             MapDrawerField.SetValue(map, freshDrawer);
-            freshDrawer.RegenerateEverythingNow();
+            try
+            {
+                freshDrawer.RegenerateEverythingNow();
+            }
+            catch (Exception initialException)
+            {
+                Log.Warning($"[SaveMaps] A modded global draw layer failed during forced rebuild; isolating layers: {initialException}");
+                foreach (var layer in freshDrawer.GlobalLayers.ToList())
+                {
+                    try
+                    {
+                        layer.Regenerate();
+                        layer.RefreshSubMeshBounds();
+                    }
+                    catch (Exception layerException)
+                    {
+                        Log.Warning($"[SaveMaps] Disabling failed global draw layer {layer.GetType().FullName} for this map: {layerException}");
+                        freshDrawer.GlobalLayers.Remove(layer);
+                    }
+                }
+
+                // Retry after removing only the global layers that throw. Section layers
+                // handle their own regeneration exceptions inside Section.
+                freshDrawer.RegenerateEverythingNow();
+            }
             pendingMapMeshRegeneration = false;
             mapMeshRegenerationFailures = 0;
             nextMapMeshRegenerationTick = 0;
@@ -132,33 +156,34 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             // so one broken layer cannot prevent every other layer from rebuilding.
             Log.Error($"Error regenerating map meshes after blueprint loading (attempt {mapMeshRegenerationFailures}): {e}");
 
-            // RegenerateLayerNow only handles global MapDrawLayer types, not SectionLayer types.
-            var layerTypes = typeof(MapDrawLayer).AllSubclassesNonAbstract()
-                .Where(type => !typeof(SectionLayer).IsAssignableFrom(type)).ToList();
-            var failedLayers = new List<string>();
-            foreach (var layerType in layerTypes)
+            // Global layers are initialized before the first full regeneration attempt.
+            // Isolate throwing global layers directly; RegenerateLayerNow is not suitable
+            // here because it also tries to find the same type in every Section.
+            var drawer = map.mapDrawer;
+            foreach (var layer in drawer.GlobalLayers.ToList())
             {
                 try
                 {
-                    map.mapDrawer.RegenerateLayerNow(layerType);
+                    layer.Regenerate();
+                    layer.RefreshSubMeshBounds();
                 }
                 catch (Exception layerException)
                 {
-                    failedLayers.Add(layerType.FullName);
-                    Log.Warning($"[SaveMaps] Could not regenerate map draw layer {layerType.FullName}: {layerException}");
+                    Log.Warning($"[SaveMaps] Removing failed global draw layer {layer.GetType().FullName} from this map: {layerException}");
+                    drawer.GlobalLayers.Remove(layer);
                 }
             }
 
-            if (failedLayers.Count == 0)
+            try
             {
-                // Section layers catch their own generation errors. Recreate the drawer
-                // on the next retry if a full rebuild still left the map visually blank.
-                nextMapMeshRegenerationTick = Find.TickManager.TicksGame + 60;
+                drawer.RegenerateEverythingNow();
+                pendingMapMeshRegeneration = false;
+                mapMeshRegenerationFailures = 0;
+                nextMapMeshRegenerationTick = 0;
             }
-            else
+            catch (Exception retryException)
             {
-                // Keep retrying indefinitely with a capped delay. This is intentionally
-                // independent of the blueprint loading result and other mod exceptions.
+                Log.Error($"[SaveMaps] Map renderer rebuild retry failed (attempt {mapMeshRegenerationFailures}): {retryException}");
                 nextMapMeshRegenerationTick = Find.TickManager.TicksGame +
                     Math.Min(60 * mapMeshRegenerationFailures, 600);
             }
