@@ -31,8 +31,8 @@
   <SaMa.ui.noBlueprintSelected>Select a blueprint first.</SaMa.ui.noBlueprintSelected>
   <SaMa.ui.loaded>Loaded blueprint: {0}</SaMa.ui.loaded>
   <SaMa.ui.loadFailed>Could not load the blueprint. See the log for details.</SaMa.ui.loadFailed>
-  <SaMa.ui.forceRender>Force renderer rebuild</SaMa.ui.forceRender>
-  <SaMa.ui.forceRenderDone>Map renderer was recreated.</SaMa.ui.forceRenderDone>
+  <SaMa.ui.forceRender>Recover map view</SaMa.ui.forceRender>
+  <SaMa.ui.forceRenderDone>Map renderer was recreated and the camera was centered on the map.</SaMa.ui.forceRenderDone>
   <SaMa.ui.forceRenderFailed>Could not recreate the map renderer. See the log for details.</SaMa.ui.forceRenderFailed>
   <SaMa.ui.loadOverwriteConfirm>This will clear the current map before loading. Continue?</SaMa.ui.loadOverwriteConfirm>
 </LanguageData>
