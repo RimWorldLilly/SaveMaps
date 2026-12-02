@@ -75,10 +75,23 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
                 // handle their own regeneration exceptions inside Section.
                 freshDrawer.RegenerateEverythingNow();
             }
+            // A successful mesh rebuild does not correct a camera that is still
+            // positioned over the old map bounds after a map-size change.
+            var camera = Find.CameraDriver;
+            if (camera != null)
+            {
+                camera.PanToMapLocAndSize(map.Center.ToVector3Shifted(), camera.RootSize, 0.1f);
+                Log.Message($"[SaveMaps] Camera recentered after renderer rebuild. MapSize={map.Size}, MapCenter={map.Center}, Zoom={camera.RootSize}, ViewRect={camera.CurrentViewRect}");
+            }
+            else
+            {
+                Log.Warning("[SaveMaps] CameraDriver was unavailable while recovering the map view.");
+            }
+
             pendingMapMeshRegeneration = false;
             mapMeshRegenerationFailures = 0;
             nextMapMeshRegenerationTick = 0;
-            Log.Message("[SaveMaps] Forced map renderer recreation completed.");
+            Log.Message($"[SaveMaps] Forced map renderer recreation completed. MapSize={map.Size}, MapCenter={map.Center}.");
             return true;
         }
         catch (Exception e)
