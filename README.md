@@ -18,7 +18,7 @@ As I cant find any explanation of why its in the mod Ive put it behind a mod-opt
 
 Save Maps is a mod that allows you to save your maps at any time and load them at any time across any save.
 
-This takes the form of blueprint files saved and accessed via the Dev menu.
+Blueprints are saved as reusable files and managed through the SaveMaps entry in the in-game Menu during gameplay.
 ![Image](https://img.litet.net/HSLYZkE.png)
 
 Have you ever generated a really cool map and thought it was a shame that you only get to use it once for one save with one base and one story, and then never again?
@@ -51,30 +51,14 @@ If you answered yes to any of these questions, then you and I have experienced s
 [quote]Your saved maps will be in the following location:
 C:\Users\[your username]\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Config\SavedMapPresets[/quote]
 
-In order to use Save Maps, you must first enable Dev Mode in the options menu.
+During gameplay, open the Menu tab and select **SaveMaps**. The unified window provides both Save and Load pages.
 
-In the Dev Menu, you will notice a new category called “Save Maps” which will have all of the buttons you control the mod with.
+When saving, choose between the full map and the home area, then select the content categories to include. A small map overview image is saved beside each blueprint and shown when you select it in the Load page. When loading, select a blueprint and the categories to restore. You can optionally clear the current map first, keep current colonists, or exclude pawns stored in the blueprint.
 
-<ins>**Save Everything:**</ins>
-This option will save the map and everything on it including items and colonists as a blueprint to be loaded.
+Imported buildings and other structures are claimed by the player faction. Imported pawns are assigned to the player faction.
 
-<ins>**Save Everything w/o Colonists:**</ins>
-This option will save the map and everything on it including items but excluding colonists as a blueprint to be loaded.
+This update includes AI-assisted changes to the SaveMaps menu integration and save/load interface.
 
-<ins>**Save in Home Area with Colonists:**</ins>
-This option will save all created structures within the home area as a blueprint that can be transplanted to another map. Colonists will also be saved.
-
-<ins>**Save in Home Area w/o Colonists:**</ins>
-This option will save all created structures within the home area as a blueprint that can be transplanted to another map. Colonists will not be saved.
-
-<ins>**Load Blueprint:**</ins>
-This option will load a saved blueprint, and take all items and colonists with you to the new map.
-
-<ins>**Load Blueprint (override):**</ins>
-This option will load a saved blueprint, but will not carry over anything from the current map to the loaded map.
-
-<ins>**Load Blueprint (override, except colonists):**</ins>
-This option will load a saved blueprint, and will only carry over your colonists but no items to the new map. 
 ![Image](https://img.litet.net/ConbpFq.png)
 
 *1.3?!?*

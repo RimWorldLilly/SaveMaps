@@ -1,6 +1,8 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace LocationGeneration;
@@ -22,13 +24,87 @@ public static class BlueprintUtility
         return Path.Combine(GetConfigPath(), $"{fileName}.xml");
     }
 
-    public static void SaveEverything(string path, Map map, bool includeColonists = true)
+    public static string GetThumbnailPath(string blueprintPath)
     {
-        var directoryInfo = new DirectoryInfo(Path.GetDirectoryName(path) ?? string.Empty);
-        if (!directoryInfo.Exists)
+        return Path.ChangeExtension(blueprintPath, ".png");
+    }
+
+    public static void SaveThumbnail(string blueprintPath, Map map, bool homeAreaOnly, BlueprintContents contents)
+    {
+        const int maxDimension = 256;
+        var width = Math.Min(maxDimension, map.Size.x);
+        var height = Math.Min(maxDimension, map.Size.z);
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        try
         {
-            directoryInfo.Create();
+            var pixels = new Color[width * height];
+            var background = new Color(0.12f, 0.12f, 0.12f, 1f);
+            for (var z = 0; z < height; z++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var mapX = Math.Min(map.Size.x - 1, x * map.Size.x / width);
+                    var mapZ = Math.Min(map.Size.z - 1, z * map.Size.z / height);
+                    var cell = new IntVec3(mapX, 0, mapZ);
+                    var color = background;
+                    if (!homeAreaOnly || map.areaManager.Home[cell])
+                    {
+                        var terrain = cell.GetTerrain(map);
+                        if (terrain != null)
+                        {
+                            color = terrain.DrawColor;
+                        }
+
+                        var thingsAtCell = map.thingGrid.ThingsListAt(cell);
+                        foreach (var thing in thingsAtCell)
+                        {
+                            if ((thing is Building && (contents & BlueprintContents.Buildings) != 0) ||
+                                (thing is Plant && (contents & BlueprintContents.Plants) != 0) ||
+                                (thing is Pawn && (contents & BlueprintContents.Pawns) != 0) ||
+                                (!(thing is Building || thing is Plant || thing is Pawn) &&
+                                 (contents & BlueprintContents.Items) != 0))
+                            {
+                                color = thing.DrawColor;
+                                break;
+                            }
+                        }
+                    }
+
+                    pixels[z * width + x] = color;
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(GetThumbnailPath(blueprintPath), texture.EncodeToPNG());
         }
+        finally
+        {
+            UnityEngine.Object.Destroy(texture);
+        }
+    }
+
+    public static void SaveEverything(string path, Map map, bool includeColonists = true,
+        BlueprintContents contents = BlueprintContents.All)
+    {
+        SaveBlueprint(path, map, includeColonists, contents, false);
+    }
+
+    public static void SaveHomeArea(string path, Map map, bool includeColonists = true,
+        BlueprintContents contents = BlueprintContents.All)
+    {
+        SaveBlueprint(path, map, includeColonists, contents, true);
+    }
+
+    private static void SaveBlueprint(string path, Map map, bool includeColonists, BlueprintContents contents,
+        bool homeAreaOnly)
+    {
+        if (map == null)
+        {
+            throw new ArgumentNullException(nameof(map));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? GetConfigPath());
 
         var pawns = new List<Pawn>();
         var pawnCorpses = new List<Pawn>();
@@ -42,50 +118,149 @@ public static class BlueprintUtility
         var tilesToSpawnPawnsOnThem = new HashSet<IntVec3>();
         var mapSeed = Gen.HashCombineInt(Find.World.info.Seed, map.Tile);
         var hilliness = Find.WorldGrid[map.Tile].hilliness;
-        var mapSize = map.Size;
+        var mapSize = homeAreaOnly ? IntVec3.Invalid : map.Size;
+
+        var savePawns = (contents & BlueprintContents.Pawns) != 0;
+        var saveBuildings = (contents & BlueprintContents.Buildings) != 0;
+        var saveItems = (contents & BlueprintContents.Items) != 0;
+        var saveFilth = (contents & BlueprintContents.Filth) != 0;
+        var savePlants = (contents & BlueprintContents.Plants) != 0;
+        var saveTerrain = (contents & BlueprintContents.Terrain) != 0;
+        var saveRoofs = (contents & BlueprintContents.Roofs) != 0;
+
         foreach (var thing in map.listerThings.AllThings)
         {
+            if (thing is Gas or Mote)
+            {
+                continue;
+            }
+
+            var inSelectedArea = !homeAreaOnly || map.areaManager.Home[thing.Position];
+            if (!inSelectedArea)
+            {
+                continue;
+            }
+
             switch (thing)
             {
-                case Gas or Mote:
-                case Corpse corpse when corpse.InnerPawn.Faction == Faction.OfPlayer && !includeColonists:
-                    continue;
                 case Corpse corpse:
-                    corpses.Add(corpse);
-                    pawnCorpses.Add(corpse.InnerPawn);
+                    if (savePawns && (includeColonists || corpse.InnerPawn?.Faction != Faction.OfPlayer))
+                    {
+                        corpses.Add(corpse);
+                        if (corpse.InnerPawn != null)
+                        {
+                            pawnCorpses.Add(corpse.InnerPawn);
+                        }
+                    }
+                    break;
+                case Pawn pawn:
+                    if (savePawns && (includeColonists || pawn.Faction != Faction.OfPlayer))
+                    {
+                        pawns.Add(pawn);
+                    }
                     break;
                 case Filth filth:
-                    filths.Add(filth);
-                    break;
-                case Pawn pawn when pawn.Faction == Faction.OfPlayer && !includeColonists:
-                    continue;
-                case Pawn pawn:
-                    pawns.Add(pawn);
+                    if (saveFilth)
+                    {
+                        filths.Add(filth);
+                    }
                     break;
                 case Plant plant:
-                    plants.Add(plant);
+                    if (savePlants && (!homeAreaOnly || map.zoneManager.ZoneAt(plant.Position) is Zone_Growing))
+                    {
+                        plants.Add(plant);
+                    }
                     break;
                 case Building building:
-                    buildings.Add(building);
+                    if (saveBuildings)
+                    {
+                        buildings.Add(building);
+                    }
                     break;
                 default:
-                    things.Add(thing);
+                    if (saveItems && (!homeAreaOnly || thing.IsInAnyStorage()))
+                    {
+                        things.Add(thing);
+                    }
                     break;
             }
         }
 
-        foreach (var intVec in map.AllCells)
+        if (homeAreaOnly && saveBuildings && saveItems)
         {
-            var terrain = intVec.GetTerrain(map);
-            if (terrain != null)
+            var pendingRocks = new Queue<Thing>();
+            var processedRocks = new HashSet<Thing>();
+            foreach (var building in buildings)
             {
-                terrains[intVec] = terrain;
+                foreach (var cell in GenAdj.CellsAdjacent8Way(building))
+                {
+                    if (!cell.InBounds(map))
+                    {
+                        continue;
+                    }
+
+                    foreach (var adjacentThing in map.thingGrid.ThingsListAt(cell))
+                    {
+                        if (adjacentThing is Mineable && processedRocks.Add(adjacentThing))
+                        {
+                            pendingRocks.Enqueue(adjacentThing);
+                        }
+                    }
+                }
             }
 
-            var roof = intVec.GetRoof(map);
-            if (roof != null)
+            while (pendingRocks.Count > 0)
             {
-                roofs[intVec] = roof;
+                var rock = pendingRocks.Dequeue();
+                if (!things.Contains(rock))
+                {
+                    things.Add(rock);
+                }
+
+                foreach (var cell in GenAdj.CellsAdjacent8Way(rock))
+                {
+                    if (!cell.InBounds(map))
+                    {
+                        continue;
+                    }
+
+                    foreach (var adjacentThing in map.thingGrid.ThingsListAt(cell))
+                    {
+                        if (adjacentThing is Mineable && processedRocks.Add(adjacentThing))
+                        {
+                            pendingRocks.Enqueue(adjacentThing);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (saveTerrain || saveRoofs)
+        {
+            foreach (var cell in map.AllCells)
+            {
+                if (homeAreaOnly && !map.areaManager.Home[cell])
+                {
+                    continue;
+                }
+
+                if (saveTerrain)
+                {
+                    var terrain = cell.GetTerrain(map);
+                    if (terrain != null && (!homeAreaOnly || map.terrainGrid.CanRemoveTopLayerAt(cell)))
+                    {
+                        terrains[cell] = terrain;
+                    }
+                }
+
+                if (saveRoofs)
+                {
+                    var roof = cell.GetRoof(map);
+                    if (roof != null && (!homeAreaOnly || !roof.isNatural))
+                    {
+                        roofs[cell] = roof;
+                    }
+                }
             }
         }
 
@@ -94,7 +269,14 @@ public static class BlueprintUtility
             tilesToSpawnPawnsOnThem.Add(homeCell);
         }
 
+        terrainKeys = [];
+        terrainValues = [];
+        roofsKeys = [];
+        roofsValues = [];
+
         Scribe.saver.InitSaving(path, "Blueprint");
+        var savedContents = (int)contents;
+        Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
         Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
         Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
         Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
@@ -109,7 +291,6 @@ public static class BlueprintUtility
         Scribe_Values.Look(ref mapSeed, "mapSeed");
         Scribe_Values.Look(ref hilliness, "hilliness");
         Scribe_Values.Look(ref mapSize, "mapSize");
-
         Scribe.saver.FinalizeSaving();
     }
 }

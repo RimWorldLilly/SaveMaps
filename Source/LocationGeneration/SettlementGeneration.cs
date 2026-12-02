@@ -122,7 +122,7 @@ public static class SettlementGeneration
 
     public static void DoSettlementGeneration(Map map, string path, LocationDef locationDef,
         Faction faction, bool disableFog, bool destroyEverything = false, bool excludeColonists = false,
-        bool excludePawns = false)
+        bool excludePawns = false, BlueprintContents contents = BlueprintContents.All)
     {
         SettlementUtility_AttackNow.locationData = null;
         SettlementUtility_AttackNow.CaravanArrival = false;
@@ -185,17 +185,48 @@ public static class SettlementGeneration
             var mapSeed = -1;
             var hilliness = Hilliness.Flat;
             Scribe.loader.InitLoading(path);
-            Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
-            Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
-            Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
-            Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
-            Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
-            Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
-            Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
+            var savedContents = (int)BlueprintContents.All;
+            Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
+            contents &= (BlueprintContents)savedContents;
 
-            Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
-                ref terrainValues);
-            Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
+            if ((contents & BlueprintContents.Pawns) != 0)
+            {
+                Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
+                Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
+                Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
+            }
+
+            if ((contents & BlueprintContents.Buildings) != 0)
+            {
+                Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
+            }
+
+            if ((contents & BlueprintContents.Filth) != 0)
+            {
+                Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
+            }
+
+            if ((contents & BlueprintContents.Items) != 0)
+            {
+                Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
+            }
+
+            if ((contents & BlueprintContents.Plants) != 0)
+            {
+                Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
+            }
+
+            if ((contents & BlueprintContents.Terrain) != 0)
+            {
+                Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
+                    ref terrainValues);
+            }
+
+            if ((contents & BlueprintContents.Roofs) != 0)
+            {
+                Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
+            }
+
             Scribe_Collections.Look(ref tilesToSpawnPawnsOnThem, "tilesToSpawnPawnsOnThem", LookMode.Value);
             Scribe_Values.Look(ref mapSeed, "mapSeed");
             Scribe_Values.Look(ref hilliness, "hilliness");
@@ -210,6 +241,7 @@ public static class SettlementGeneration
             {
                 pawns?.Clear();
                 pawnCorpses?.Clear();
+                corpses?.Clear();
             }
 
             if (mapSize.IsValid && map.info.Size != mapSize)
@@ -403,8 +435,10 @@ public static class SettlementGeneration
                             var things2 = map.thingGrid.ThingsListAt(position);
                             foreach (var thing in things2)
                             {
-                                if (thing is Building || thing is Plant plant && plant.def != ThingDefOf.Plant_Grass ||
-                                    isChunk(thing))
+                                if ((thing is Building && (contents & BlueprintContents.Buildings) != 0) ||
+                                    (thing is Plant plant && plant.def != ThingDefOf.Plant_Grass &&
+                                     (contents & BlueprintContents.Plants) != 0) ||
+                                    (isChunk(thing) && (contents & BlueprintContents.Items) != 0))
                                 {
                                     thingsToDestroy.Add(thing);
                                 }
@@ -586,7 +620,7 @@ public static class SettlementGeneration
                 }
             }
 
-            if (mapSeed != -1)
+            if (mapSeed != -1 && (contents & BlueprintContents.Items) != 0)
             {
                 Rand.PushState();
                 var seed = Rand.Seed = mapSeed;

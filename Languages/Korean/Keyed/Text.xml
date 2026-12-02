@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <SaMa.modVersion>설치된 모드 버전: {0}</SaMa.modVersion>
+  <SaMa.visit>정착지 방문 허용</SaMa.visit>
+  <SaMa.visitTT>방문 명령으로 상단이 세력 정착지 지도에 직접 진입하도록 허용합니다.</SaMa.visitTT>
+  <SaMa.ui.save>저장</SaMa.ui.save>
+  <SaMa.ui.load>불러오기</SaMa.ui.load>
+  <SaMa.ui.name>청사진 이름</SaMa.ui.name>
+  <SaMa.ui.scope>저장 범위</SaMa.ui.scope>
+  <SaMa.ui.fullMap>전체 지도</SaMa.ui.fullMap>
+  <SaMa.ui.homeArea>정착지 영역</SaMa.ui.homeArea>
+  <SaMa.ui.contents>저장할 항목</SaMa.ui.contents>
+  <SaMa.ui.pawns>림</SaMa.ui.pawns>
+  <SaMa.ui.buildings>건물</SaMa.ui.buildings>
+  <SaMa.ui.items>아이템 및 자원</SaMa.ui.items>
+  <SaMa.ui.filth>오물</SaMa.ui.filth>
+  <SaMa.ui.plants>식물</SaMa.ui.plants>
+  <SaMa.ui.terrain>지형</SaMa.ui.terrain>
+  <SaMa.ui.roofs>지붕</SaMa.ui.roofs>
+  <SaMa.ui.selectBlueprint>저장된 청사진</SaMa.ui.selectBlueprint>
+  <SaMa.ui.noBlueprints>저장된 청사진이 없습니다.</SaMa.ui.noBlueprints>
+  <SaMa.ui.noPreview>미리보기 이미지가 없습니다.</SaMa.ui.noPreview>
+  <SaMa.ui.overwriteMap>불러오기 전에 현재 지도를 비우기</SaMa.ui.overwriteMap>
+  <SaMa.ui.preserveColonists>현재 정착민 유지</SaMa.ui.preserveColonists>
+  <SaMa.ui.excludeImportedPawns>청사진에 저장된 림 제외</SaMa.ui.excludeImportedPawns>
+  <SaMa.ui.deleteFailed>청사진을 삭제하지 못했습니다.</SaMa.ui.deleteFailed>
+  <SaMa.ui.noMap>현재 사용할 수 있는 지도가 없습니다.</SaMa.ui.noMap>
+  <SaMa.ui.saved>청사진을 저장했습니다: {0}</SaMa.ui.saved>
+  <SaMa.ui.saveFailed>청사진 저장에 실패했습니다. 로그를 확인하세요.</SaMa.ui.saveFailed>
+  <SaMa.ui.overwriteConfirm>{0} 이름의 청사진이 이미 있습니다. 덮어쓸까요?</SaMa.ui.overwriteConfirm>
+  <SaMa.ui.noBlueprintSelected>먼저 청사진을 선택하세요.</SaMa.ui.noBlueprintSelected>
+  <SaMa.ui.loaded>청사진을 불러왔습니다: {0}</SaMa.ui.loaded>
+  <SaMa.ui.loadFailed>청사진 불러오기에 실패했습니다. 로그를 확인하세요.</SaMa.ui.loadFailed>
+  <SaMa.ui.loadOverwriteConfirm>현재 지도를 비운 다음 불러옵니다. 계속할까요?</SaMa.ui.loadOverwriteConfirm>
+</LanguageData>

@@ -1,5 +1,7 @@
 # Changelog for SaveMaps
 
+1.7.1 - Added an in-game SaveMaps entry and a unified save/load window with content category selection and saved map overview previews. AI assistance was used for these changes.
+
 1.7.0 - Mod updated for 1.7 and passed autotests
 
 

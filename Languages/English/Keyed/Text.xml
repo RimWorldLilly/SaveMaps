@@ -3,4 +3,33 @@
   <SaMa.modVersion>Installed mod-version: {0}</SaMa.modVersion>
   <SaMa.visit>Allow visiting settlements</SaMa.visit>
   <SaMa.visitTT>Enable direct caravan entry into faction settlement maps when using Visit.</SaMa.visitTT>
+  <SaMa.ui.save>Save</SaMa.ui.save>
+  <SaMa.ui.load>Load</SaMa.ui.load>
+  <SaMa.ui.name>Blueprint name</SaMa.ui.name>
+  <SaMa.ui.scope>Save area</SaMa.ui.scope>
+  <SaMa.ui.fullMap>Full map</SaMa.ui.fullMap>
+  <SaMa.ui.homeArea>Home area</SaMa.ui.homeArea>
+  <SaMa.ui.contents>Content categories</SaMa.ui.contents>
+  <SaMa.ui.pawns>Pawns</SaMa.ui.pawns>
+  <SaMa.ui.buildings>Buildings</SaMa.ui.buildings>
+  <SaMa.ui.items>Items and resources</SaMa.ui.items>
+  <SaMa.ui.filth>Filth</SaMa.ui.filth>
+  <SaMa.ui.plants>Plants</SaMa.ui.plants>
+  <SaMa.ui.terrain>Terrain</SaMa.ui.terrain>
+  <SaMa.ui.roofs>Roofs</SaMa.ui.roofs>
+  <SaMa.ui.selectBlueprint>Saved blueprints</SaMa.ui.selectBlueprint>
+  <SaMa.ui.noBlueprints>No blueprints saved.</SaMa.ui.noBlueprints>
+  <SaMa.ui.noPreview>No preview image available.</SaMa.ui.noPreview>
+  <SaMa.ui.overwriteMap>Clear the current map before loading</SaMa.ui.overwriteMap>
+  <SaMa.ui.preserveColonists>Keep current colonists</SaMa.ui.preserveColonists>
+  <SaMa.ui.excludeImportedPawns>Exclude pawns in the blueprint</SaMa.ui.excludeImportedPawns>
+  <SaMa.ui.deleteFailed>Could not delete the blueprint.</SaMa.ui.deleteFailed>
+  <SaMa.ui.noMap>No active map is available.</SaMa.ui.noMap>
+  <SaMa.ui.saved>Saved blueprint: {0}</SaMa.ui.saved>
+  <SaMa.ui.saveFailed>Could not save the blueprint. See the log for details.</SaMa.ui.saveFailed>
+  <SaMa.ui.overwriteConfirm>A blueprint named {0} already exists. Overwrite it?</SaMa.ui.overwriteConfirm>
+  <SaMa.ui.noBlueprintSelected>Select a blueprint first.</SaMa.ui.noBlueprintSelected>
+  <SaMa.ui.loaded>Loaded blueprint: {0}</SaMa.ui.loaded>
+  <SaMa.ui.loadFailed>Could not load the blueprint. See the log for details.</SaMa.ui.loadFailed>
+  <SaMa.ui.loadOverwriteConfirm>This will clear the current map before loading. Continue?</SaMa.ui.loadOverwriteConfirm>
 </LanguageData>
