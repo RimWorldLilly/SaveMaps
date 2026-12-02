@@ -289,6 +289,7 @@ public class Dialog_SaveMaps : Window
                 Messages.Message("SaMa.ui.saved".Translate(safeName), MessageTypeDefOf.TaskCompletion, false);
                 RefreshFiles();
                 selectedFile = blueprintFiles.FirstOrDefault(file => file.FullName == path);
+                loadedThumbnailPath = null;
                 LoadSelectedThumbnail();
             }
             catch (Exception ex)
