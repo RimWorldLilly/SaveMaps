@@ -121,7 +121,8 @@ public static class SettlementGeneration
     }
 
     public static void DoSettlementGeneration(Map map, string path, LocationDef locationDef,
-        Faction faction, bool disableFog, bool destroyEverything = false, bool excludeColonists = false)
+        Faction faction, bool disableFog, bool destroyEverything = false, bool excludeColonists = false,
+        bool excludePawns = false)
     {
         SettlementUtility_AttackNow.locationData = null;
         SettlementUtility_AttackNow.CaravanArrival = false;
@@ -205,6 +206,11 @@ public static class SettlementGeneration
             DataExposeUtility.LookByteArray(ref riverOffsetMap, "riverOffsetMap");
             Scribe.loader.FinalizeLoading();
 
+            if (excludePawns)
+            {
+                pawns?.Clear();
+                pawnCorpses?.Clear();
+            }
 
             if (mapSize.IsValid && map.info.Size != mapSize)
             {
@@ -368,6 +374,7 @@ public static class SettlementGeneration
                             continue;
                         }
 
+                        pawn.SetFaction(Faction.OfPlayer);
                         pawn.pather = new Pawn_PathFollower(pawn);
                         GenSpawn.Spawn(pawn, position, map);
                     }
@@ -442,6 +449,11 @@ public static class SettlementGeneration
                         if (position.InBounds(map))
                         {
                             GenSpawn.Spawn(building, position, map, building.Rotation);
+                            if (building.Faction != Faction.OfPlayer)
+                            {
+                                building.SetFaction(Faction.OfPlayer);
+                            }
+
                             if (building is IThingHolder holder)
                             {
                                 var innerThings = holder.GetDirectlyHeldThings();
