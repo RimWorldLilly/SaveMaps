@@ -76,6 +76,34 @@ public static class Actions
         }
     }
 
+    [DebugAction("Save Maps", "Load blueprint (except pawns)")]
+    public static void LoadBlueprintWithoutPawns()
+    {
+        var path = BlueprintUtility.GetConfigPath();
+        var directoryInfo = new DirectoryInfo(path);
+        if (!directoryInfo.Exists)
+        {
+            directoryInfo.Create();
+        }
+
+        var list = new List<DebugMenuOption>();
+        foreach (var file in directoryInfo.GetFiles())
+        {
+            var name = file.Name;
+            list.Add(new DebugMenuOption(name, 0, delegate
+            {
+                var map = Find.CurrentMap;
+                SettlementGeneration.DoSettlementGeneration(map, file.FullName, null, Faction.OfPlayer, false,
+                    false, false, true);
+            }));
+        }
+
+        if (list.Any())
+        {
+            Find.WindowStack.Add(new Dialog_DebugOptionListLister(list));
+        }
+    }
+
     [DebugAction("Save Maps", "Load blueprint (override)")]
     public static void LoadBlueprintDestroyEverything()
     {
