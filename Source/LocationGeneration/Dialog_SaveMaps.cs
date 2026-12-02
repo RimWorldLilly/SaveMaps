@@ -177,8 +177,14 @@ public class Dialog_SaveMaps : Window
         Widgets.CheckboxLabeled(new Rect(rightX, optionY, rightWidth, 28f),
             "SaMa.ui.excludeImportedPawns".Translate(), ref excludeImportedPawns);
 
+        var renderRect = new Rect(rect.x + 8f, rect.yMax - 42f, 150f, 34f);
         var deleteRect = new Rect(rightX, rect.yMax - 42f, 120f, 34f);
         var loadRect = new Rect(rect.xMax - 170f, rect.yMax - 42f, 160f, 34f);
+
+        if (Widgets.ButtonText(renderRect, "SaMa.ui.forceRender".Translate()))
+        {
+            ForceRegenerateCurrentMap();
+        }
         if (selectedFile != null && Widgets.ButtonText(deleteRect, "Delete".Translate()))
         {
             var fileToDelete = selectedFile;
@@ -208,6 +214,26 @@ public class Dialog_SaveMaps : Window
         {
             LoadSelectedBlueprint();
         }
+    }
+
+
+    private static void ForceRegenerateCurrentMap()
+    {
+        var map = Find.CurrentMap;
+        if (map == null)
+        {
+            Messages.Message("SaMa.ui.noMap".Translate(), MessageTypeDefOf.RejectInput, false);
+            return;
+        }
+
+        var component = map.GetComponent<MapComponentGeneration>();
+        if (component == null || !component.ForceRegenerateMap())
+        {
+            Messages.Message("SaMa.ui.forceRenderFailed".Translate(), MessageTypeDefOf.RejectInput, false);
+            return;
+        }
+
+        Messages.Message("SaMa.ui.forceRenderDone".Translate(), MessageTypeDefOf.TaskCompletion, false);
     }
 
     private void DrawContentCheckboxes(Rect rect, bool loading)

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Verse;
+using HarmonyLib;
 
 namespace LocationGeneration;
 
@@ -14,11 +15,54 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
     public bool pendingMapMeshRegeneration;
     private int nextMapMeshRegenerationTick;
     private int mapMeshRegenerationFailures;
+    private static readonly System.Reflection.FieldInfo MapDrawerField = AccessTools.Field(typeof(Map), "mapDrawer");
 
     public void RequestMapMeshRegeneration()
     {
         pendingMapMeshRegeneration = true;
         nextMapMeshRegenerationTick = 0;
+    }
+
+
+    public bool ForceRegenerateMap()
+    {
+        try
+        {
+            // Replacing MapDrawer is stronger than asking existing (possibly corrupted)
+            // mesh/layer instances to regenerate themselves.
+            var oldDrawer = map.mapDrawer;
+            if (oldDrawer != null)
+            {
+                try
+                {
+                    oldDrawer.Dispose();
+                }
+                catch (Exception disposeException)
+                {
+                    Log.Warning($"[SaveMaps] Error disposing the old MapDrawer: {disposeException}");
+                }
+            }
+
+            var freshDrawer = new MapDrawer(map);
+            if (MapDrawerField == null)
+            {
+                throw new MissingFieldException(typeof(Map).FullName, "mapDrawer");
+            }
+
+            MapDrawerField.SetValue(map, freshDrawer);
+            freshDrawer.RegenerateEverythingNow();
+            pendingMapMeshRegeneration = false;
+            mapMeshRegenerationFailures = 0;
+            nextMapMeshRegenerationTick = 0;
+            Log.Message("[SaveMaps] Forced map renderer recreation completed.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[SaveMaps] Forced map renderer recreation failed: {e}");
+            RequestMapMeshRegeneration();
+            return false;
+        }
     }
 
     public override void MapComponentUpdate()
@@ -88,7 +132,9 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             // so one broken layer cannot prevent every other layer from rebuilding.
             Log.Error($"Error regenerating map meshes after blueprint loading (attempt {mapMeshRegenerationFailures}): {e}");
 
-            var layerTypes = typeof(MapDrawLayer).AllSubclassesNonAbstract().ToList();
+            // RegenerateLayerNow only handles global MapDrawLayer types, not SectionLayer types.
+            var layerTypes = typeof(MapDrawLayer).AllSubclassesNonAbstract()
+                .Where(type => !typeof(SectionLayer).IsAssignableFrom(type)).ToList();
             var failedLayers = new List<string>();
             foreach (var layerType in layerTypes)
             {
@@ -105,9 +151,9 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
 
             if (failedLayers.Count == 0)
             {
-                pendingMapMeshRegeneration = false;
-                mapMeshRegenerationFailures = 0;
-                nextMapMeshRegenerationTick = 0;
+                // Section layers catch their own generation errors. Recreate the drawer
+                // on the next retry if a full rebuild still left the map visually blank.
+                nextMapMeshRegenerationTick = Find.TickManager.TicksGame + 60;
             }
             else
             {

@@ -31,5 +31,8 @@
   <SaMa.ui.noBlueprintSelected>먼저 청사진을 선택하세요.</SaMa.ui.noBlueprintSelected>
   <SaMa.ui.loaded>청사진을 불러왔습니다: {0}</SaMa.ui.loaded>
   <SaMa.ui.loadFailed>청사진 불러오기에 실패했습니다. 로그를 확인하세요.</SaMa.ui.loadFailed>
+  <SaMa.ui.forceRender>강제 재렌더링</SaMa.ui.forceRender>
+  <SaMa.ui.forceRenderDone>맵 렌더러를 새로 생성했습니다.</SaMa.ui.forceRenderDone>
+  <SaMa.ui.forceRenderFailed>맵 렌더러 재생성에 실패했습니다. 로그를 확인하세요.</SaMa.ui.forceRenderFailed>
   <SaMa.ui.loadOverwriteConfirm>현재 지도를 비운 다음 불러옵니다. 계속할까요?</SaMa.ui.loadOverwriteConfirm>
 </LanguageData>
