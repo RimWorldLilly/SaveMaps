@@ -1,5 +1,7 @@
 # Changelog for SaveMaps
 
+1.7.5 - Recenter the map camera after forced renderer rebuild and log map/camera diagnostics.
+
 1.7.4 - Add a manual force-render button that recreates MapDrawer; fix global-layer retry filtering.
 
 1.7.3 - Keep map rendering recovery pending after modded draw-layer errors, retry failed rebuilds, and isolate individual layer regeneration.
