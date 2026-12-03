@@ -149,6 +149,7 @@ public static class SettlementGeneration
         SettlementUtility_AttackNow.CaravanArrival = false;
         var mapComp = map.GetComponent<MapComponentGeneration>();
         mapComp?.RequestMapMeshRegeneration();
+        var scribeSessionStarted = false;
         try
         {
             if (locationDef is { factionDefForNPCsAndTurrets: not null })
@@ -171,7 +172,6 @@ public static class SettlementGeneration
             var tilesToSpawnPawnsOnThem = new HashSet<IntVec3>();
             var mapSeed = -1;
             var hilliness = Hilliness.Flat;
-            var scribeSessionStarted = false;
             if (Scribe.mode != LoadSaveMode.Inactive)
             {
                 throw new InvalidOperationException(
