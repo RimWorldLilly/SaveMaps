@@ -357,10 +357,17 @@ public class Dialog_SaveMaps : Window
             Find.WindowStack.TryRemove(this);
             try
             {
-                SettlementGeneration.DoSettlementGeneration(map, filePath, null, Faction.OfPlayer, false,
-                    overwriteMap, overwriteMap && preserveCurrentColonists, excludeImportedPawns, loadContents);
-                Messages.Message("SaMa.ui.loaded".Translate(Path.GetFileNameWithoutExtension(filePath)),
-                    MessageTypeDefOf.TaskCompletion, false);
+                var loaded = SettlementGeneration.TryDoSettlementGeneration(map, filePath, null, Faction.OfPlayer,
+                    false, overwriteMap, overwriteMap && preserveCurrentColonists, excludeImportedPawns, loadContents);
+                if (loaded)
+                {
+                    Messages.Message("SaMa.ui.loaded".Translate(Path.GetFileNameWithoutExtension(filePath)),
+                        MessageTypeDefOf.TaskCompletion, false);
+                }
+                else
+                {
+                    Messages.Message("SaMa.ui.loadFailed".Translate(), MessageTypeDefOf.RejectInput, false);
+                }
             }
             catch (Exception ex)
             {

@@ -20,6 +20,19 @@ public static class SettlementGeneration
     private static List<RoofDef> roofsValues = [];
     private static readonly FieldInfo fogGridField = AccessTools.Field(typeof(FogGrid), "fogGrid");
 
+    private static void EnsureBlueprintScribeLoading(string blueprintPath, string section)
+    {
+        if (Scribe.mode == LoadSaveMode.LoadingVars)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"[SaveMaps] Scribe loading was interrupted while reading '{section}' from blueprint '{blueprintPath}'. " +
+            $"Expected mode {LoadSaveMode.LoadingVars}, but current mode is {Scribe.mode}. " +
+            "Check earlier ExposeData errors from the serialized object or another mod's Harmony patch.");
+    }
+
     private static LocationDef GetLocationDefForMapParent(MapParent mapParent)
     {
         if (SettlementUtility_AttackNow.locationData?.locationDef != null)
@@ -124,12 +137,133 @@ public static class SettlementGeneration
         Faction faction, bool disableFog, bool destroyEverything = false, bool excludeColonists = false,
         bool excludePawns = false, BlueprintContents contents = BlueprintContents.All)
     {
+        TryDoSettlementGeneration(map, path, locationDef, faction, disableFog, destroyEverything,
+            excludeColonists, excludePawns, contents);
+    }
+
+    public static bool TryDoSettlementGeneration(Map map, string path, LocationDef locationDef,
+        Faction faction, bool disableFog, bool destroyEverything, bool excludeColonists,
+        bool excludePawns, BlueprintContents contents)
+    {
         SettlementUtility_AttackNow.locationData = null;
         SettlementUtility_AttackNow.CaravanArrival = false;
         var mapComp = map.GetComponent<MapComponentGeneration>();
         mapComp?.RequestMapMeshRegeneration();
         try
         {
+            if (locationDef is { factionDefForNPCsAndTurrets: not null })
+            {
+                faction = Find.FactionManager.FirstFactionOfDef(locationDef.factionDefForNPCsAndTurrets);
+            }
+
+            var thingsToDestroy = new List<Thing>();
+            var tilesToProcess = new HashSet<IntVec3>();
+            var mapSize = IntVec3.Invalid;
+            var corpses = new List<Corpse>();
+            var pawnCorpses = new List<Pawn>();
+            var pawns = new List<Pawn>();
+            var buildings = new List<Building>();
+            var things = new List<Thing>();
+            var filths = new List<Filth>();
+            var plants = new List<Plant>();
+            var terrains = new Dictionary<IntVec3, TerrainDef>();
+            var roofs = new Dictionary<IntVec3, RoofDef>();
+            var tilesToSpawnPawnsOnThem = new HashSet<IntVec3>();
+            var mapSeed = -1;
+            var hilliness = Hilliness.Flat;
+            var scribeSessionStarted = false;
+            if (Scribe.mode != LoadSaveMode.Inactive)
+            {
+                throw new InvalidOperationException(
+                    $"[SaveMaps] Cannot start blueprint loading while Scribe is already in mode {Scribe.mode}.");
+            }
+
+            Scribe.loader.InitLoading(path);
+            scribeSessionStarted = true;
+            EnsureBlueprintScribeLoading(path, "blueprint root");
+
+            var savedContents = (int)BlueprintContents.All;
+            Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
+            EnsureBlueprintScribeLoading(path, "SavedContents");
+            contents &= (BlueprintContents)savedContents;
+
+            if ((contents & BlueprintContents.Pawns) != 0)
+            {
+                Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "PawnCorpses");
+                Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Corpses");
+                Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Pawns");
+            }
+
+            if ((contents & BlueprintContents.Buildings) != 0)
+            {
+                Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Buildings");
+            }
+
+            if ((contents & BlueprintContents.Filth) != 0)
+            {
+                Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Filths");
+            }
+
+            if ((contents & BlueprintContents.Items) != 0)
+            {
+                Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Things");
+            }
+
+            if ((contents & BlueprintContents.Plants) != 0)
+            {
+                Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
+                EnsureBlueprintScribeLoading(path, "Plants");
+            }
+
+            if ((contents & BlueprintContents.Terrain) != 0)
+            {
+                Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
+                    ref terrainValues);
+                EnsureBlueprintScribeLoading(path, "Terrains");
+            }
+
+            if ((contents & BlueprintContents.Roofs) != 0)
+            {
+                Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
+                EnsureBlueprintScribeLoading(path, "Roofs");
+            }
+
+            Scribe_Collections.Look(ref tilesToSpawnPawnsOnThem, "tilesToSpawnPawnsOnThem", LookMode.Value);
+            EnsureBlueprintScribeLoading(path, "tilesToSpawnPawnsOnThem");
+            Scribe_Values.Look(ref mapSeed, "mapSeed");
+            EnsureBlueprintScribeLoading(path, "mapSeed");
+            Scribe_Values.Look(ref hilliness, "hilliness");
+            EnsureBlueprintScribeLoading(path, "hilliness");
+            Scribe_Values.Look(ref mapSize, "mapSize", IntVec3.Invalid);
+            EnsureBlueprintScribeLoading(path, "mapSize");
+            var riverOffsetSize = 0;
+            Scribe_Values.Look(ref riverOffsetSize, "riverOffsetSize");
+            EnsureBlueprintScribeLoading(path, "riverOffsetSize");
+            if (riverOffsetSize < 0 || riverOffsetSize > 1000000)
+            {
+                throw new InvalidDataException(
+                    $"[SaveMaps] Invalid riverOffsetSize {riverOffsetSize} in blueprint '{path}'.");
+            }
+
+            var riverOffsetMap = new byte[riverOffsetSize];
+            DataExposeUtility.LookByteArray(ref riverOffsetMap, "riverOffsetMap");
+            EnsureBlueprintScribeLoading(path, "riverOffsetMap");
+            EnsureBlueprintScribeLoading(path, "before FinalizeLoading");
+            Scribe.loader.FinalizeLoading();
+            if (Scribe.mode != LoadSaveMode.Inactive)
+            {
+                throw new InvalidOperationException(
+                    $"[SaveMaps] Scribe did not return to Inactive after loading blueprint '{path}'. Current mode: {Scribe.mode}.");
+            }
+
+            scribeSessionStarted = false;
+
             if (locationDef is { destroyEverythingOnTheMapBeforeGeneration: true } || destroyEverything)
             {
                 var thingsToDespawn = map.listerThings.AllThings;
@@ -164,79 +298,6 @@ public static class SettlementGeneration
                     map.roofGrid.SetRoof(cell, null);
                 }
             }
-
-            if (locationDef is { factionDefForNPCsAndTurrets: not null })
-            {
-                faction = Find.FactionManager.FirstFactionOfDef(locationDef.factionDefForNPCsAndTurrets);
-            }
-
-            var thingsToDestroy = new List<Thing>();
-            var tilesToProcess = new HashSet<IntVec3>();
-            var mapSize = IntVec3.Invalid;
-            var corpses = new List<Corpse>();
-            var pawnCorpses = new List<Pawn>();
-            var pawns = new List<Pawn>();
-            var buildings = new List<Building>();
-            var things = new List<Thing>();
-            var filths = new List<Filth>();
-            var plants = new List<Plant>();
-            var terrains = new Dictionary<IntVec3, TerrainDef>();
-            var roofs = new Dictionary<IntVec3, RoofDef>();
-            var tilesToSpawnPawnsOnThem = new HashSet<IntVec3>();
-            var mapSeed = -1;
-            var hilliness = Hilliness.Flat;
-            Scribe.loader.InitLoading(path);
-            var savedContents = (int)BlueprintContents.All;
-            Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
-            contents &= (BlueprintContents)savedContents;
-
-            if ((contents & BlueprintContents.Pawns) != 0)
-            {
-                Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
-                Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
-                Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
-            }
-
-            if ((contents & BlueprintContents.Buildings) != 0)
-            {
-                Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
-            }
-
-            if ((contents & BlueprintContents.Filth) != 0)
-            {
-                Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
-            }
-
-            if ((contents & BlueprintContents.Items) != 0)
-            {
-                Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
-            }
-
-            if ((contents & BlueprintContents.Plants) != 0)
-            {
-                Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
-            }
-
-            if ((contents & BlueprintContents.Terrain) != 0)
-            {
-                Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
-                    ref terrainValues);
-            }
-
-            if ((contents & BlueprintContents.Roofs) != 0)
-            {
-                Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
-            }
-
-            Scribe_Collections.Look(ref tilesToSpawnPawnsOnThem, "tilesToSpawnPawnsOnThem", LookMode.Value);
-            Scribe_Values.Look(ref mapSeed, "mapSeed");
-            Scribe_Values.Look(ref hilliness, "hilliness");
-            Scribe_Values.Look(ref mapSize, "mapSize", IntVec3.Invalid);
-            var riverOffsetSize = 0;
-            Scribe_Values.Look(ref riverOffsetSize, "riverOffsetSize");
-            var riverOffsetMap = new byte[riverOffsetSize];
-            DataExposeUtility.LookByteArray(ref riverOffsetMap, "riverOffsetMap");
-            Scribe.loader.FinalizeLoading();
 
             if (excludePawns)
             {
@@ -399,21 +460,43 @@ public static class SettlementGeneration
             {
                 foreach (var pawn in pawns)
                 {
+                    var spawnPosition = IntVec3.Invalid;
                     try
                     {
-                        var position = getOffsetPosition(locationDef, pawn.Position, offset);
-                        if (!position.InBounds(map))
+                        spawnPosition = getOffsetPosition(locationDef, pawn.Position, offset);
+                        if (!spawnPosition.InBounds(map))
                         {
                             continue;
                         }
 
                         pawn.SetFaction(Faction.OfPlayer);
                         pawn.pather = new Pawn_PathFollower(pawn);
-                        GenSpawn.Spawn(pawn, position, map);
+                        GenSpawn.Spawn(pawn, spawnPosition, map);
                     }
                     catch (Exception ex)
                     {
-                        Log.Error($"2 Error in map generating, cant spawn {pawn} - {ex}");
+                        // A Harmony postfix from another mod can throw after the pawn has
+                        // been registered on the map. Do not leave that half-initialized
+                        // pawn spawned when cleanup can safely be attempted.
+                        var pawnId = pawn?.ThingID ?? "<null>";
+                        var pawnDef = pawn?.def?.defName ?? "<unknown>";
+                        if (pawn != null && pawn.Spawned && pawn.Map == map)
+                        {
+                            try
+                            {
+                                pawn.DeSpawn(DestroyMode.Vanish);
+                            }
+                            catch (Exception cleanupException)
+                            {
+                                Log.Error(
+                                    $"[SaveMaps] Failed to remove partially spawned pawn {pawnId} ({pawnDef}) " +
+                                    $"after spawn error: {cleanupException}");
+                            }
+                        }
+
+                        Log.Error(
+                            $"[SaveMaps] Failed to spawn imported pawn {pawnId} ({pawnDef}) at {spawnPosition}; " +
+                            $"skipping this pawn and continuing the blueprint load: {ex}");
                     }
                 }
             }
@@ -776,15 +859,23 @@ public static class SettlementGeneration
             SettlementUtility_AttackNow.CaravanArrival = false;
             map.regionAndRoomUpdater.Enabled = true;
             mapComp?.RequestMapMeshRegeneration();
-            return;
+            return true;
         }
         catch (Exception ex)
         {
+            if (scribeSessionStarted)
+            {
+                // A failed ExposeData call may already have stopped the global Scribe session.
+                // ForceStop also clears any remaining cross-reference/post-load state.
+                Scribe.ForceStop();
+            }
+
             Log.Error($"Error in DoSettlementGeneration: {ex}");
 
             // The map may have been resized or partially rebuilt before the error.
             // Defer a full mesh rebuild until the next map update, after any pending fog refresh.
             mapComp?.RequestMapMeshRegeneration();
+            return false;
         }
         finally
         {

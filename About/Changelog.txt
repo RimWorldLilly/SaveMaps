@@ -1,5 +1,7 @@
 # Changelog for SaveMaps
 
+1.7.6 - Detect interrupted blueprint Scribe loads before finalization, preserve the current map until data validates, and isolate failed pawn spawns.
+
 1.7.5 - Recenter the map camera after forced renderer rebuild and log map/camera diagnostics.
 
 1.7.4 - Add a manual force-render button that recreates MapDrawer; fix global-layer retry filtering.
