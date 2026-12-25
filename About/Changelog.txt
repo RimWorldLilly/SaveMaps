@@ -1,3 +1,5 @@
+1.7.39 - Documented upstream credits and MIT code license in About; clarified separate artwork attribution.
+
 # Changelog for SaveMaps
 
 1.7.6 - Detect interrupted blueprint Scribe loads before finalization, preserve the current map until data validates, and isolate failed pawn spawns.
