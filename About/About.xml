@@ -90,7 +90,7 @@ Save Maps stores reusable map blueprints that can be loaded into other saves. It
 코드 라이선스: MIT License
 코드 저작권 고지: Copyright (c) 2020 Mlie (LICENSE 참조)
 아트 및 기타 원작 크레딧은 원작자 표기를 별도로 유지합니다.
-라이선스 전문: https://github.com/RimWorldLilly/SaveMaps/blob/main/LICENSE
+라이선스 전문: https://github.com/RimWorldLilly/SaveMaps/blob/main/LICENSE.md
 
 [Original Work &amp; License]
 Original work: Save Maps by Jacob and Taranchuk
@@ -99,7 +99,7 @@ Continued work: Mlie
 Code license: MIT License
 Code copyright notice: Copyright (c) 2020 Mlie (see LICENSE)
 Original art and other credits remain separately attributed to their respective creators.
-Full license text: https://github.com/RimWorldLilly/SaveMaps/blob/main/LICENSE
+Full license text: https://github.com/RimWorldLilly/SaveMaps/blob/main/LICENSE.md
 More details &amp; source code: https://github.com/RimWorldLilly/SaveMaps#readme</description>
-  <modVersion IgnoreIfNoMatchingField="True">1.7.39</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">1.7.40</modVersion>
 </ModMetaData>

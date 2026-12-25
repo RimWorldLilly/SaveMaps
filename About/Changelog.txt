@@ -1,3 +1,5 @@
+1.7.40 - Corrected the upstream MIT license link to LICENSE.md in About.
+
 1.7.39 - Documented upstream credits and MIT code license in About; clarified separate artwork attribution.
 
 # Changelog for SaveMaps
