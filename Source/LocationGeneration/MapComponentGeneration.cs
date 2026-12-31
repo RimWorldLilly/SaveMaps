@@ -149,14 +149,23 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             return;
         }
 
-        try
+        MapDrawer drawer = map.mapDrawer;
+        if (drawer == null)
         {
-            if (map.mapDrawer == null)
+            mapMeshRegenerationFailures++;
+            if (mapMeshRegenerationFailures == 1)
             {
-                throw new InvalidOperationException("MapDrawer is not available yet.");
+                Log.Warning("[SaveMaps] MapDrawer is not available yet; map mesh regeneration will be retried.");
             }
 
-            map.mapDrawer.RegenerateEverythingNow();
+            nextMapMeshRegenerationTick = Find.TickManager.TicksGame +
+                Math.Min(60 * mapMeshRegenerationFailures, 600);
+            return;
+        }
+
+        try
+        {
+            drawer.RegenerateEverythingNow();
             pendingMapMeshRegeneration = false;
             mapMeshRegenerationFailures = 0;
             nextMapMeshRegenerationTick = 0;
@@ -172,7 +181,6 @@ public class MapComponentGeneration(Map map) : MapComponent(map)
             // Global layers are initialized before the first full regeneration attempt.
             // Isolate throwing global layers directly; RegenerateLayerNow is not suitable
             // here because it also tries to find the same type in every Section.
-            var drawer = map.mapDrawer;
             foreach (var layer in drawer.GlobalLayers.ToList())
             {
                 try
