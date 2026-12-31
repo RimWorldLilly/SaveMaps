@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using HarmonyLib;
 using RimWorld.Planet;
 
@@ -25,10 +26,19 @@ public static class SettlementUtility_AttackNow
 
     public static void Postfix()
     {
-        if (CustomSettlementGeneration)
-        {
-            CustomSettlementGeneration = false;
-        }
+        ResetCustomGenerationState();
+    }
+
+    public static Exception Finalizer(Exception __exception)
+    {
+        ResetCustomGenerationState();
+        return __exception;
+    }
+
+    private static void ResetCustomGenerationState()
+    {
+        CustomSettlementGeneration = false;
+        locationData = null;
     }
 
     public class LocationData

@@ -21,7 +21,22 @@ public static class BlueprintUtility
 
     public static string GetConfigPath(string fileName)
     {
-        return Path.Combine(GetConfigPath(), $"{fileName}.xml");
+        var safeName = GenText.SanitizeFilename(fileName ?? string.Empty);
+        if (safeName.NullOrEmpty() || safeName == "." || safeName == "..")
+        {
+            throw new ArgumentException("Blueprint name is invalid.", nameof(fileName));
+        }
+
+        var root = Path.GetFullPath(GetConfigPath());
+        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var candidate = Path.GetFullPath(Path.Combine(root, safeName + ".xml"));
+        if (!candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Blueprint path must remain inside the SavedMapPresets folder.", nameof(fileName));
+        }
+
+        return candidate;
     }
 
     public static string GetThumbnailPath(string blueprintPath)
@@ -104,7 +119,19 @@ public static class BlueprintUtility
             throw new ArgumentNullException(nameof(map));
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? GetConfigPath());
+        var destinationPath = Path.GetFullPath(path);
+        var configRoot = Path.GetFullPath(GetConfigPath());
+        var configRootPrefix = configRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        if (!destinationPath.StartsWith(configRootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Blueprint destination must remain inside the SavedMapPresets folder.", nameof(path));
+        }
+
+        var directoryPath = Path.GetDirectoryName(destinationPath) ?? configRoot;
+        Directory.CreateDirectory(directoryPath);
+        var temporaryPath = Path.Combine(directoryPath,
+            $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
 
         var pawns = new List<Pawn>();
         var pawnCorpses = new List<Pawn>();
@@ -274,23 +301,72 @@ public static class BlueprintUtility
         roofsKeys = [];
         roofsValues = [];
 
-        Scribe.saver.InitSaving(path, "Blueprint");
-        var savedContents = (int)contents;
-        Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
-        Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
-        Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
-        Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
-        Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
-        Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
-        Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
-        Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
-        Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
-            ref terrainValues);
-        Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
-        Scribe_Collections.Look(ref tilesToSpawnPawnsOnThem, "tilesToSpawnPawnsOnThem", LookMode.Value);
-        Scribe_Values.Look(ref mapSeed, "mapSeed");
-        Scribe_Values.Look(ref hilliness, "hilliness");
-        Scribe_Values.Look(ref mapSize, "mapSize");
-        Scribe.saver.FinalizeSaving();
+        try
+        {
+            Scribe.saver.InitSaving(temporaryPath, "Blueprint");
+            var savedContents = (int)contents;
+            Scribe_Values.Look(ref savedContents, "SavedContents", (int)BlueprintContents.All);
+            Scribe_Collections.Look(ref pawnCorpses, "PawnCorpses", LookMode.Deep);
+            Scribe_Collections.Look(ref corpses, "Corpses", LookMode.Deep);
+            Scribe_Collections.Look(ref pawns, "Pawns", LookMode.Deep);
+            Scribe_Collections.Look(ref buildings, "Buildings", LookMode.Deep);
+            Scribe_Collections.Look(ref filths, "Filths", LookMode.Deep);
+            Scribe_Collections.Look(ref things, "Things", LookMode.Deep);
+            Scribe_Collections.Look(ref plants, "Plants", LookMode.Deep);
+            Scribe_Collections.Look(ref terrains, "Terrains", LookMode.Value, LookMode.Def, ref terrainKeys,
+                ref terrainValues);
+            Scribe_Collections.Look(ref roofs, "Roofs", LookMode.Value, LookMode.Def, ref roofsKeys, ref roofsValues);
+            Scribe_Collections.Look(ref tilesToSpawnPawnsOnThem, "tilesToSpawnPawnsOnThem", LookMode.Value);
+            Scribe_Values.Look(ref mapSeed, "mapSeed");
+            Scribe_Values.Look(ref hilliness, "hilliness");
+            Scribe_Values.Look(ref mapSize, "mapSize");
+            Scribe.saver.FinalizeSaving();
+
+            // The temporary file is in the same directory, so replacing an existing blueprint is atomic.
+            // The previous valid file remains untouched unless serialization has fully completed.
+            if (File.Exists(destinationPath))
+            {
+                File.Replace(temporaryPath, destinationPath, null);
+            }
+            else
+            {
+                File.Move(temporaryPath, destinationPath);
+            }
+        }
+        catch
+        {
+            if (Scribe.mode != LoadSaveMode.Inactive)
+            {
+                try
+                {
+                    Scribe.ForceStop();
+                }
+                catch (Exception recoveryException)
+                {
+                    Log.Error($"[SaveMaps] Failed to reset Scribe after blueprint save failure: {recoveryException}");
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            terrainKeys = [];
+            terrainValues = [];
+            roofsKeys = [];
+            roofsValues = [];
+
+            if (File.Exists(temporaryPath))
+            {
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
+                catch (Exception cleanupException)
+                {
+                    Log.Warning($"[SaveMaps] Could not remove temporary blueprint '{temporaryPath}': {cleanupException}");
+                }
+            }
+        }
     }
 }

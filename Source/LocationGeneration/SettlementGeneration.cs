@@ -6,7 +6,6 @@ using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
-using Unity.Collections;
 using Verse;
 using Verse.AI;
 
@@ -327,18 +326,18 @@ public static class SettlementGeneration
 
                 map.ConstructComponents();
                 var cellIndices = map.cellIndices;
-                if (fogGridField.GetValue(map.fogGrid) == null)
+                if (fogGridField == null)
                 {
-                    fogGridField.SetValue(map.fogGrid, new NativeArray<bool>[cellIndices.NumGridCells]);
+                    throw new MissingFieldException(typeof(FogGrid).FullName, "fogGrid");
                 }
 
-                var fogGrid = (NativeArray<bool>)(fogGridField.GetValue(map.fogGrid) ??
-                                                  new NativeArray<bool>[cellIndices.NumGridCells]);
-                foreach (var allCell in map.AllCells)
+                var fogGrid = fogGridField.GetValue(map.fogGrid) as bool[];
+                if (fogGrid == null || fogGrid.Length != cellIndices.NumGridCells)
                 {
-                    fogGrid[cellIndices.CellToIndex(allCell)] = true;
+                    fogGrid = new bool[cellIndices.NumGridCells];
                 }
 
+                Array.Fill(fogGrid, true);
                 fogGridField.SetValue(map.fogGrid, fogGrid);
 
                 if (Current.ProgramState == ProgramState.Playing)
@@ -706,11 +705,11 @@ public static class SettlementGeneration
 
             if (mapSeed != -1 && (contents & BlueprintContents.Items) != 0)
             {
+                var previousMapBeingGenerated = MapGenerator.mapBeingGenerated;
                 Rand.PushState();
-                var seed = Rand.Seed = mapSeed;
-
                 try
                 {
+                    var seed = Rand.Seed = mapSeed;
                     Rand.Seed = seed;
                     RockNoises.Init(map);
                     var mapGeneratorDef = map.Parent.MapGeneratorDef;
@@ -742,6 +741,11 @@ public static class SettlementGeneration
                 catch (Exception ex)
                 {
                     Log.Error($"Failed to generate gen steps: {ex}");
+                }
+                finally
+                {
+                    MapGenerator.mapBeingGenerated = previousMapBeingGenerated;
+                    Rand.PopState();
                 }
             }
 
@@ -898,6 +902,9 @@ public static class SettlementGeneration
             }
 
             mapComp?.RequestMapMeshRegeneration();
+            SettlementUtility_AttackNow.CaravanArrival = false;
+            SettlementUtility_AttackNow.CustomSettlementGeneration = false;
+            SettlementUtility_AttackNow.locationData = null;
         }
     }
 

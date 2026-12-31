@@ -1,3 +1,5 @@
+1.7.44 - Fix global log suppression, restore map-generation state, correct FogGrid handling, and save blueprints atomically.
+
 1.7.43 - Build and commit the RimWorld 1.7 LocationGeneration assembly through GitHub Actions.
 
 1.7.42 - Added a Windows/.NET 10 GitHub Actions build and automatic RimWorld 1.7 assembly update.

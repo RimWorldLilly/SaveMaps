@@ -1,3 +1,8 @@
+v1.7.44
+- [수정] 스레드 로그 전체 억제 제거, 캐러밴 플래그와 난수/맵 생성 상태 복구 보장.
+- [수정] RimWorld 1.7 FogGrid bool 배열 타입에 맞게 초기화하고 커스텀 정착지 생성에만 폰 스폰 셀 보정 적용.
+- [수정] 청사진 저장을 임시 파일 검증 후 원자적으로 교체하고 저장 경로를 SavedMapPresets 폴더 내부로 제한.
+
 v1.7.43
 - [빌드] GitHub Actions에서 RimWorld 1.7 Release DLL 빌드 및 자동 반영
 - [빌드] Windows/.NET 10 GitHub Actions 빌드와 1.7 DLL 자동 반영 워크플로 추가.
