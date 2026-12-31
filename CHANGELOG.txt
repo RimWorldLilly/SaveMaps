@@ -1,4 +1,5 @@
-v1.7.42
+v1.7.43
+- [빌드] GitHub Actions에서 RimWorld 1.7 Release DLL 빌드 및 자동 반영
 - [빌드] Windows/.NET 10 GitHub Actions 빌드와 1.7 DLL 자동 반영 워크플로 추가.
 
 v1.7.41
@@ -12,3 +13,4 @@ v1.7.38
 - [문서] About 저장소 링크를 현재 RimWorldLilly 포크로 수정하고 통합 README·소스 링크 추가
 
 v1.7.7
+
