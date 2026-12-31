@@ -12,7 +12,7 @@ public static class SettlementUtility_AttackNow
     public static bool CaravanArrival;
     public static LocationData locationData;
 
-    private sealed class CustomGenerationState
+    public sealed class CustomGenerationState
     {
         public bool WasCustomGeneration;
         public LocationData PreviousLocationData;

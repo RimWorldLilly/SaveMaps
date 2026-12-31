@@ -1,3 +1,5 @@
+1.7.46 - Expose the Harmony state snapshot type so the nested-state restoration patch compiles cleanly.
+
 1.7.45 - Preserve and restore nested AttackNow and settlement-generation state instead of clearing shared flags.
 
 1.7.45 - Build and commit the RimWorld 1.7 LocationGeneration assembly through GitHub Actions.
