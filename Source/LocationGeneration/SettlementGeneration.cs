@@ -144,8 +144,13 @@ public static class SettlementGeneration
         Faction faction, bool disableFog, bool destroyEverything, bool excludeColonists,
         bool excludePawns, BlueprintContents contents)
     {
+        var previousLocationData = SettlementUtility_AttackNow.locationData;
+        var previousCaravanArrival = SettlementUtility_AttackNow.CaravanArrival;
+        var previousCustomGeneration = SettlementUtility_AttackNow.CustomSettlementGeneration;
+
         SettlementUtility_AttackNow.locationData = null;
         SettlementUtility_AttackNow.CaravanArrival = false;
+        SettlementUtility_AttackNow.CustomSettlementGeneration = false;
         var mapComp = map.GetComponent<MapComponentGeneration>();
         mapComp?.RequestMapMeshRegeneration();
         var scribeSessionStarted = false;
@@ -902,9 +907,11 @@ public static class SettlementGeneration
             }
 
             mapComp?.RequestMapMeshRegeneration();
-            SettlementUtility_AttackNow.CaravanArrival = false;
-            SettlementUtility_AttackNow.CustomSettlementGeneration = false;
-            SettlementUtility_AttackNow.locationData = null;
+            // Restore the caller's state instead of clearing shared flags. Map generation may
+            // be nested inside AttackNow or a caravan arrival scope.
+            SettlementUtility_AttackNow.CaravanArrival = previousCaravanArrival;
+            SettlementUtility_AttackNow.CustomSettlementGeneration = previousCustomGeneration;
+            SettlementUtility_AttackNow.locationData = previousLocationData;
         }
     }
 

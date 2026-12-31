@@ -12,8 +12,20 @@ public static class SettlementUtility_AttackNow
     public static bool CaravanArrival;
     public static LocationData locationData;
 
-    public static void Prefix(ref Settlement settlement)
+    private sealed class CustomGenerationState
     {
+        public bool WasCustomGeneration;
+        public LocationData PreviousLocationData;
+    }
+
+    public static void Prefix(ref Settlement settlement, out CustomGenerationState __state)
+    {
+        __state = new CustomGenerationState
+        {
+            WasCustomGeneration = CustomSettlementGeneration,
+            PreviousLocationData = locationData
+        };
+
         var filePreset = SettlementGeneration.GetPresetFor(settlement, out var locationDef);
         if (filePreset == null)
         {
@@ -24,21 +36,26 @@ public static class SettlementUtility_AttackNow
         CustomSettlementGeneration = true;
     }
 
-    public static void Postfix()
+    public static void Postfix(CustomGenerationState __state)
     {
-        ResetCustomGenerationState();
+        RestoreCustomGenerationState(__state);
     }
 
-    public static Exception Finalizer(Exception __exception)
+    public static Exception Finalizer(Exception __exception, CustomGenerationState __state)
     {
-        ResetCustomGenerationState();
+        RestoreCustomGenerationState(__state);
         return __exception;
     }
 
-    private static void ResetCustomGenerationState()
+    private static void RestoreCustomGenerationState(CustomGenerationState state)
     {
-        CustomSettlementGeneration = false;
-        locationData = null;
+        if (state == null)
+        {
+            return;
+        }
+
+        CustomSettlementGeneration = state.WasCustomGeneration;
+        locationData = state.PreviousLocationData;
     }
 
     public class LocationData
