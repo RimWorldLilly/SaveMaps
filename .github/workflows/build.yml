@@ -1,0 +1,99 @@
+name: Build SaveMaps for RimWorld 1.7
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: savemaps-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up .NET SDK 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build RimWorld 1.7 assembly
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          dotnet build "Source/LocationGeneration/LocationGeneration.csproj" --configuration Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "1.7/Assemblies/LocationGeneration.dll")) {
+            throw "Expected assembly was not produced: 1.7/Assemblies/LocationGeneration.dll"
+          }
+
+      - name: Commit changed assembly and version metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "1.7/Assemblies/LocationGeneration.dll"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          git diff --cached --quiet
+          $diffExitCode = $LASTEXITCODE
+          if ($diffExitCode -eq 0) {
+            Write-Host "The generated assembly is unchanged."
+            exit 0
+          }
+          if ($diffExitCode -ne 1) { exit $diffExitCode }
+
+          $currentCountText = git rev-list --count HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $nextCount = [int]$currentCountText.Trim() + 1
+
+          $aboutPath = "About/About.xml"
+          $about = [System.IO.File]::ReadAllText($aboutPath)
+          $versionPattern = '(<modVersion(?:\s+IgnoreIfNoMatchingField="True")?>)(\d+)\.(\d+)\.(\d+)(</modVersion>)'
+          $versionMatch = [regex]::Match($about, $versionPattern)
+          if (-not $versionMatch.Success) { throw "Could not find modVersion in About/About.xml." }
+          $newVersion = $versionMatch.Groups[2].Value + "." + $versionMatch.Groups[3].Value + "." + $nextCount
+          $replacement = $versionMatch.Groups[1].Value + $newVersion + $versionMatch.Groups[5].Value
+          $about = $about.Substring(0, $versionMatch.Index) + $replacement + $about.Substring($versionMatch.Index + $versionMatch.Length)
+          [System.IO.File]::WriteAllText($aboutPath, $about, [System.Text.UTF8Encoding]::new($false))
+
+          $changelogPath = "CHANGELOG.txt"
+          $changelog = [System.IO.File]::ReadAllText($changelogPath)
+          $lines = [regex]::Split($changelog, "\r\n|\n|\r")
+          $headerIndex = -1
+          for ($i = 0; $i -lt $lines.Length; $i++) {
+            if ($lines[$i] -match '^v\d+\.\d+\.\d+\s*$') { $headerIndex = $i; break }
+          }
+          if ($headerIndex -lt 0) { throw "Could not find a version header in CHANGELOG.txt." }
+          $newLines = [System.Collections.Generic.List[string]]::new()
+          for ($i = 0; $i -lt $lines.Length; $i++) {
+            if ($i -eq $headerIndex) {
+              [void]$newLines.Add("v$newVersion")
+              [void]$newLines.Add("- [빌드] GitHub Actions에서 RimWorld 1.7 Release DLL 빌드 및 자동 반영")
+            }
+            else { [void]$newLines.Add($lines[$i]) }
+          }
+          [System.IO.File]::WriteAllText($changelogPath, ($newLines -join [Environment]::NewLine) + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+
+          $detailPath = "About/Changelog.txt"
+          $detail = [System.IO.File]::ReadAllText($detailPath)
+          $detailEntry = "$newVersion - Build and commit the RimWorld 1.7 LocationGeneration assembly through GitHub Actions." + [Environment]::NewLine + [Environment]::NewLine
+          [System.IO.File]::WriteAllText($detailPath, $detailEntry + $detail, [System.Text.UTF8Encoding]::new($false))
+
+          git add -- "1.7/Assemblies/LocationGeneration.dll" "About/About.xml" "CHANGELOG.txt" "About/Changelog.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git commit -m "Build: update 1.7/Assemblies/LocationGeneration.dll [skip ci]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
